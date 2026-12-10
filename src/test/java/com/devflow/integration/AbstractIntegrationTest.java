@@ -16,7 +16,7 @@ public abstract class AbstractIntegrationTest {
 
     @Container
     static PostgreSQLContainer<?> postgres = 
-        new PostgreSQLContainer<>("postgres: 16")
+        new PostgreSQLContainer<>("postgres:16")
         .withDatabaseName("devflow_test")
         .withUsername("postgres")
         .withPassword("postgres");
