@@ -31,7 +31,10 @@ export default function Register() {
       toast.success('Welcome to Verb!');
       navigate('/projects');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed');
+      const msg = err.response?.data?.message
+        || (typeof err.response?.data === 'string' && err.response.data.trim())
+        || (err.response?.status ? `Registration failed (HTTP ${err.response.status})` : 'Registration failed (network error)');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

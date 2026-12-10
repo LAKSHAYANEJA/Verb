@@ -30,7 +30,10 @@ export default function Login() {
       toast.success('Welcome back to Verb!');
       navigate('/projects');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Login failed');
+      const msg = err.response?.data?.message
+        || (typeof err.response?.data === 'string' && err.response.data.trim())
+        || (err.response?.status ? `Login failed (HTTP ${err.response.status})` : 'Login failed (network error)');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
