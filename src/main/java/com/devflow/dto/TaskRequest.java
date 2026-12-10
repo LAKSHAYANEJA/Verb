@@ -15,6 +15,8 @@ public class TaskRequest {
 
         String description,
 
+        TaskStatus status,
+
         TaskPriority priority,
 
         Long assigneeId,
@@ -25,6 +27,7 @@ public class TaskRequest {
     public record Update(
         String title,
         String description,
+        TaskStatus status,
         TaskPriority priority,
         Long assigneeId,
         LocalDate dueDate,

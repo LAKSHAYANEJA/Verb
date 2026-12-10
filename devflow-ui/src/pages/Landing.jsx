@@ -1,575 +1,656 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDraggable,
+  useDroppable,
+  closestCorners,
+} from '@dnd-kit/core';
 import { useAuth } from '../context/AuthContext';
+import { useDarkMode } from '../hooks/useDarkMode';
+import { usePageTitle } from '../hooks/usePageTitle';
+import {
+  VerbWordmark,
+  PosterLoopCurves,
+  CodeBubble,
+  BracesBubble,
+  CssBubble,
+  PasswordPill,
+  CreamBrowserWindow,
+  TypographyTile,
+  PinkHandCursor,
+  LimeHandStylus,
+  LimeStarburst,
+  PeriwinkleSplash,
+  GearIcon,
+  ChecklistIcon,
+  PinkPyramid,
+  DualRing,
+} from '../components/CartoonElements';
 
-const features = [
+const PILLARS = [
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>
-      </svg>
-    ),
-    title: 'Kanban Board',
-    desc: 'Visualize work across To Do, In Progress, In Review, and Done. Move tasks with a click.',
-    color: '#0052CC',
+    id: 'kanban',
+    label: 'KANBAN BOARDS',
+    style: 'bg-[#5B5CE6] text-white border-[#5B5CE6]',
+    headline: 'Visual Task Velocity',
+    detail: 'Move cards seamlessly across To Do, In Progress, In Review, and Done with optimistic concurrency protection.',
   },
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-      </svg>
-    ),
-    title: 'Team Collaboration',
-    desc: 'Invite members by email, assign roles, and collaborate across projects in real time.',
-    color: '#6554C0',
+    id: 'workflows',
+    label: 'TEAM WORKFLOWS',
+    style: 'bg-[#E2F474] text-[#121213] border-[#E2F474]',
+    headline: 'Role-Based Collaboration',
+    detail: 'Invite engineers, assign project owners and members, track workload stats, and keep sprints aligned.',
   },
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z"/>
-      </svg>
-    ),
-    title: 'Smart Labels',
-    desc: 'Create color-coded labels, tag tasks, and filter your board instantly by label.',
-    color: '#00875A',
+    id: 'audit',
+    label: 'AUDIT TRAILS',
+    style: 'bg-transparent text-white border-[#F49AC1]',
+    headline: 'Every Change Logged',
+    detail: 'Automatic status history, color-coded labels, and REST API endpoints built on Spring Boot & Redis.',
+  },
+];
+
+const FEATURES = [
+  {
+    title: 'Visual Kanban Boards',
+    desc: 'Organize engineering tasks across structured columns with instant status transitions and due-date alerts.',
+    tag: '</>',
+    accent: 'bg-[#E2F474] text-[#121213]',
   },
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M13 2.05v2.02c3.95.49 7 3.85 7 7.93 0 3.21-1.81 6-4.72 7.28L13 17v5h5l-1.22-1.22C19.91 19.07 22 15.76 22 12c0-5.18-3.95-9.45-9-9.95zM11 2.05C5.95 2.55 2 6.82 2 12c0 3.76 2.09 7.07 5.22 8.78L6 22h5v-5l-2.28 2.28C7.81 18 6 15.21 6 12c0-4.08 3.05-7.44 7-7.93V2.05z"/>
-      </svg>
-    ),
-    title: 'Activity Timeline',
-    desc: 'Every status change, assignment, and update is automatically tracked with full history.',
-    color: '#FF5630',
+    title: 'Team Access & Roles',
+    desc: 'Invite developers by email, manage project permissions, and coordinate assignments across workspaces.',
+    tag: 'TEAM',
+    accent: 'bg-[#5B5CE6] text-white',
   },
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
-      </svg>
-    ),
-    title: 'Secure by Default',
-    desc: 'JWT authentication, role-based access control, and rate limiting protect your data.',
-    color: '#0747A6',
+    title: 'Color-Coded Labels',
+    desc: 'Create custom hex tags for backend, UI, infra, and bug triage directly inside your task drawer.',
+    tag: 'TAGS',
+    accent: 'bg-[#F49AC1] text-[#121213]',
   },
   {
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z"/>
-      </svg>
-    ),
-    title: 'Member Management',
-    desc: 'Full project membership control — invite, remove, and manage roles with one click.',
-    color: '#008DA6',
+    title: 'Immutable Activity Logs',
+    desc: 'Inspect every status shift and priority update chronologically with actor attribution and timestamps.',
+    tag: 'LOGS',
+    accent: 'bg-[#F3EFE0] text-[#121213]',
+  },
+  {
+    title: 'JWT + Rate Limiting',
+    desc: 'Stateless JWT security, BCrypt password hashing, and Bucket4j request throttling built into the core API.',
+    tag: '***',
+    accent: 'bg-[#121213] text-white border-[1.5px] border-white/70',
+  },
+  {
+    title: 'Swagger & REST Ready',
+    desc: 'Clean OpenAPI 3 documentation, paginated queries, and Postgres Flyway migrations ready for production.',
+    tag: '{}',
+    accent: 'bg-[#5B5CE6] text-white',
   },
 ];
 
 const STATUSES = [
-  { label: 'To Do', color: '#F4F5F7', text: '#5E6C84' },
-  { label: 'In Progress', color: '#DEEBFF', text: '#0052CC' },
-  { label: 'In Review', color: '#FFFAE6', text: '#FF991F' },
-  { label: 'Done', color: '#E3FCEF', text: '#00875A' },
+  { label: 'To Do', pill: 'bg-[#F3EFE0] text-[#121213]' },
+  { label: 'In Progress', pill: 'bg-[#5B5CE6] text-white' },
+  { label: 'In Review', pill: 'bg-[#E2F474] text-[#121213]' },
+  { label: 'Done', pill: 'bg-[#F49AC1] text-[#121213]' },
 ];
 
-const DEMO_TASKS = [
-  { title: 'Design system setup', status: 0, priority: '#FF5630', label: 'Frontend', labelBg: '#FFEBE6', labelText: '#BF2600' },
-  { title: 'JWT auth flow', status: 2, priority: '#FF5630', label: 'Backend', labelBg: '#E3FCEF', labelText: '#006644' },
-  { title: 'Redis caching layer', status: 3, priority: '#FF991F', label: 'Backend', labelBg: '#E3FCEF', labelText: '#006644' },
-  { title: 'Kanban drag & drop', status: 1, priority: '#FF991F', label: 'Frontend', labelBg: '#FFEBE6', labelText: '#BF2600' },
-  { title: 'API documentation', status: 1, priority: '#36B37E', label: 'Docs', labelBg: '#FFFAE6', labelText: '#974F0C' },
-  { title: 'Rate limiting', status: 3, priority: '#FF5630', label: 'Backend', labelBg: '#E3FCEF', labelText: '#006644' },
+const INITIAL_DEMO_TASKS = [
+  { id: 1, title: 'Design Verb poster design tokens', status: 0, tag: 'UI', dot: '#E2F474' },
+  { id: 2, title: 'JWT auth & refresh token flow', status: 1, tag: 'API', dot: '#5B5CE6' },
+  { id: 3, title: 'Redis cache-aside invalidation', status: 2, tag: 'Infra', dot: '#F49AC1' },
+  { id: 4, title: 'Optimistic locking on task patch', status: 3, tag: 'Core', dot: '#E2F474' },
+  { id: 5, title: 'Flyway PostgreSQL schema V7', status: 1, tag: 'DB', dot: '#F49AC1' },
 ];
+
+function DemoCardBody({ task }) {
+  return (
+    <>
+      <div className="flex items-start justify-between gap-2 mb-2.5">
+        <div className="flex items-start gap-2 min-w-0">
+          <span className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: task.dot }} />
+          <p className="text-xs font-semibold text-white group-hover:text-[#E2F474] transition-colors">
+            {task.title}
+          </p>
+        </div>
+        <span className="text-[10px] font-mono text-zinc-500 flex-shrink-0" aria-hidden="true">⋮⋮</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-white/20 text-zinc-300">
+          {task.tag}
+        </span>
+        <span className="text-[10px] font-mono text-zinc-500">Drag or Click →</span>
+      </div>
+    </>
+  );
+}
+
+function DemoDraggableCard({ task, onCycle }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `demo-task-${task.id}`,
+    data: { task },
+  });
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      {...listeners}
+      {...attributes}
+      onClick={() => onCycle(task.id)}
+      className={`w-full text-left bg-[#121213] rounded-xl p-3.5 select-none transition-all group cursor-grab active:cursor-grabbing border ${
+        isDragging
+          ? 'opacity-35 border-dashed border-[#5B5CE6]'
+          : 'border-white/15 hover:border-[#5B5CE6]'
+      }`}
+    >
+      <DemoCardBody task={task} />
+    </button>
+  );
+}
+
+function DemoDroppableColumn({ st, statusIdx, colTasks, onCycle }) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `demo-col-${statusIdx}`,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`bg-[#1A1A1F] border rounded-2xl p-3.5 flex flex-col transition-all ${
+        isOver ? 'border-[#5B5CE6] ring-2 ring-[#5B5CE6]/30' : 'border-white/10'
+      }`}
+    >
+      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10">
+        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide ${st.pill}`}>
+          {st.label}
+        </span>
+        <span className="text-xs font-mono text-zinc-400">{colTasks.length}</span>
+      </div>
+      <div className="space-y-2.5 flex-1 min-h-[110px]">
+        {colTasks.map((task) => (
+          <DemoDraggableCard key={task.id} task={task} onCycle={onCycle} />
+        ))}
+        {colTasks.length === 0 && (
+          <div className="border border-dashed border-white/15 rounded-xl p-6 text-center text-xs font-mono text-zinc-500">
+            Drop card here
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Landing() {
-  const [introComplete, setIntroComplete] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(false);
+  usePageTitle('Sprint & Kanban Workspace');
+  const [isDark, setIsDark] = useDarkMode();
+  const [activePillar, setActivePillar] = useState(0);
+  const [demoTasks, setDemoTasks] = useState(INITIAL_DEMO_TASKS);
+  const [activeDemoTask, setActiveDemoTask] = useState(null);
+  const [lastDemoLog, setLastDemoLog] = useState('STATUS_CHANGED • Drag or click a card to log a transition');
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  useEffect(() => {
-    const seen = sessionStorage.getItem('introSeen');
-    if (seen) {
-      setIntroComplete(true);
-    }
-  }, []);
+  const demoSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  );
 
-  useEffect(() => {
-    if (user && introComplete) {
-      setTimeout(() => setShowWelcome(true), 400);
-    }
-  }, [user, introComplete]);
+  const moveDemoTask = (id, targetStatus) => {
+    const existing = demoTasks.find((t) => t.id === id);
+    if (!existing || existing.status === targetStatus) return;
+    const fromLabel = STATUSES[existing.status]?.label;
+    const toLabel = STATUSES[targetStatus]?.label;
+    setDemoTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, status: targetStatus } : task))
+    );
+    setLastDemoLog(`"${existing.title}" • ${fromLabel} → ${toLabel}`);
+  };
 
-  const handleIntroComplete = () => {
-    sessionStorage.setItem('introSeen', 'true');
-    setIntroComplete(true);
+  const cycleDemoTask = (id) => {
+    const existing = demoTasks.find((t) => t.id === id);
+    if (!existing) return;
+    moveDemoTask(id, (existing.status + 1) % 4);
+  };
+
+  const handleDemoDragEnd = ({ active, over }) => {
+    setActiveDemoTask(null);
+    if (!over) return;
+    const taskId = Number(String(active.id).replace('demo-task-', ''));
+    const targetCol = Number(String(over.id).replace('demo-col-', ''));
+    if (!Number.isNaN(taskId) && targetCol >= 0 && targetCol < STATUSES.length) {
+      moveDemoTask(taskId, targetCol);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#172B4D] overflow-x-hidden">
+    <div className="min-h-screen bg-[#F3EFE0] dark:bg-[#0B0B0D] text-[var(--text)] overflow-x-clip">
+      {/* ── TOP NAV BAR ── */}
+      <nav className="sticky top-0 z-40 bg-[#F3EFE0]/90 dark:bg-[#121213]/95 backdrop-blur-md border-b border-black/10 dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+          <button onClick={() => navigate('/')} className="flex items-center gap-2.5">
+            <VerbWordmark />
+          </button>
 
-      {/* ── INTRO ANIMATION ── */}
-      <AnimatePresence>
-        {!introComplete && (
-          <motion.div
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white"
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <motion.div
-              className="flex items-center gap-3 mb-5"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, ease: 'backOut' }}
-            >
-              <motion.img
-                src="/logo.png"
-                alt="DevFlow"
-                className="w-12 h-12 object-contain"
-                animate={{ rotate: [0, -8, 8, 0] }}
-                transition={{ delay: 0.5, duration: 0.5 }}
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  e.target.nextSibling.style.display = 'flex';
-                }}
-              />
-              <div
-                className="w-12 h-12 bg-[#0052CC] rounded-xl items-center justify-center hidden"
-              >
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="white">
-                  <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
-                </svg>
-              </div>
-              <motion.span
-                className="text-3xl font-bold text-[#172B4D]"
-                initial={{ opacity: 0, x: -15 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3, duration: 0.4 }}
-              >
-                DevFlow
-              </motion.span>
-            </motion.div>
+          <div className="hidden md:flex items-center gap-7 text-xs font-semibold tracking-wide uppercase text-[var(--text-secondary)]">
+            <a href="#features" className="hover:text-[#5B5CE6] transition-colors">Features</a>
+            <a href="#demo" className="hover:text-[#5B5CE6] transition-colors">Board Demo</a>
+            <a href="https://devflow-fcbo.onrender.com/swagger-ui/index.html" target="_blank" rel="noreferrer" className="hover:text-[#5B5CE6] transition-colors">
+              API Docs
+            </a>
+            <a href="https://github.com/LAKSHAYANEJA/DevFlow" target="_blank" rel="noreferrer" className="hover:text-[#5B5CE6] transition-colors">
+              GitHub
+            </a>
+          </div>
 
-            <motion.p
-              className="text-[#5E6C84] text-sm mb-8"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.7 }}
-            >
-              Your team's project command center
-            </motion.p>
-
-            <motion.div
-              className="w-40 h-1 bg-[#F4F5F7] rounded-full overflow-hidden"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8 }}
-            >
-              <motion.div
-                className="h-full bg-[#0052CC] rounded-full"
-                initial={{ width: '0%' }}
-                animate={{ width: '100%' }}
-                transition={{ delay: 0.9, duration: 1.3, ease: 'easeInOut' }}
-                onAnimationComplete={handleIntroComplete}
-              />
-            </motion.div>
-
-            <motion.button
-              className="absolute bottom-8 right-8 text-xs text-[#5E6C84] hover:text-[#172B4D] transition-colors"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.2 }}
-              onClick={handleIntroComplete}
-            >
-              Skip →
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── WELCOME BACK PROMPT (for logged-in users) ── */}
-      <AnimatePresence>
-        {showWelcome && user && (
-          <motion.div
-            className="fixed top-20 right-6 z-50 bg-white border border-[#DFE1E6] rounded-xl shadow-xl p-4 w-72"
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <p className="text-sm font-semibold text-[#172B4D]">Welcome back, {user.name?.split(' ')[0]} 👋</p>
-                <p className="text-xs text-[#5E6C84] mt-0.5">Pick up where you left off.</p>
-              </div>
-              <button
-                onClick={() => setShowWelcome(false)}
-                className="text-[#5E6C84] hover:text-[#172B4D] transition-colors ml-2"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                </svg>
-              </button>
-            </div>
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate('/projects')}
-              className="w-full flex items-center gap-3 p-2.5 bg-[#F4F5F7] hover:bg-[#EBECF0] rounded-lg transition-colors"
+              onClick={() => setIsDark(prev => !prev)}
+              className="w-9 h-9 rounded-full border-[1.5px] border-black/15 dark:border-white/20 flex items-center justify-center text-[var(--text)] hover:border-[#5B5CE6] transition-colors"
+              aria-label="Toggle theme"
+              title={isDark ? 'Switch to Cream Light Mode' : 'Switch to Charcoal Dark Mode'}
             >
-              <div className="w-8 h-8 bg-[#0052CC] rounded-lg flex items-center justify-center flex-shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-                  <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
+              {isDark ? (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0zM7.05 18.36l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0z" />
                 </svg>
-              </div>
-              <div className="text-left flex-1">
-                <p className="text-xs font-semibold text-[#172B4D]">DevFlow</p>
-                <p className="text-[10px] text-[#5E6C84]">{user.email}</p>
-              </div>
-              <span className="text-xs font-medium text-white bg-[#0052CC] px-3 py-1 rounded-md">Go</span>
+              ) : (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z" />
+                </svg>
+              )}
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* ── MAIN CONTENT ── */}
-      <AnimatePresence>
-        {introComplete && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
-          >
-            {/* NAV */}
-            <nav className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-[#DFE1E6]">
-              <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src="/logo.png"
-                    alt="DevFlow"
-                    className="w-7 h-7 object-contain"
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      e.target.nextSibling.style.display = 'flex';
-                    }}
-                  />
-                  <div className="w-7 h-7 bg-[#0052CC] rounded-md items-center justify-center hidden">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="white">
-                      <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
-                    </svg>
-                  </div>
-                  <span className="text-sm font-bold text-[#172B4D]">DevFlow</span>
-                </div>
-
-                <div className="hidden sm:flex items-center gap-6">
-                  <a href="#features" className="text-sm text-[#5E6C84] hover:text-[#172B4D] transition-colors">Features</a>
-                  <a href="https://devflow-fcbo.onrender.com/swagger-ui/index.html" target="_blank" rel="noreferrer" className="text-sm text-[#5E6C84] hover:text-[#172B4D] transition-colors">API Docs</a>
-                  <a href="https://github.com/LAKSHAYANEJA/DevFlow" target="_blank" rel="noreferrer" className="text-sm text-[#5E6C84] hover:text-[#172B4D] transition-colors">GitHub</a>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  {user ? (
-                    <button
-                      onClick={() => navigate('/projects')}
-                      className="text-sm font-medium bg-[#0052CC] hover:bg-[#0043A6] text-white px-4 py-1.5 rounded-md transition-colors"
-                    >
-                      Open DevFlow
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => navigate('/login')}
-                        className="text-sm text-[#5E6C84] hover:text-[#172B4D] transition-colors px-3 py-1.5"
-                      >
-                        Log in
-                      </button>
-                      <button
-                        onClick={() => navigate('/register')}
-                        className="text-sm font-medium bg-[#0052CC] hover:bg-[#0043A6] text-white px-4 py-1.5 rounded-md transition-colors"
-                      >
-                        Get started free
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </nav>
-
-            {/* HERO */}
-            <section className="pt-28 pb-16 px-6 max-w-5xl mx-auto text-center">
-              <motion.div
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
+            {user ? (
+              <button
+                onClick={() => navigate('/projects')}
+                className="px-4 py-2 rounded-full bg-[#5B5CE6] hover:bg-[#4B4CD4] text-white text-xs font-bold tracking-wide transition-colors"
               >
-                <div className="inline-flex items-center gap-2 bg-[#DEEBFF] text-[#0052CC] rounded-full px-4 py-1.5 text-xs font-medium mb-6">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC]" />
-                  Built for development teams
-                </div>
-
-                <h1 className="text-5xl sm:text-6xl font-bold text-[#172B4D] leading-tight mb-6">
-                  Manage your projects
-                  <br />
-                  <span className="text-[#0052CC]">the right way</span>
-                </h1>
-
-                <p className="text-lg text-[#5E6C84] max-w-xl mx-auto mb-10 leading-relaxed">
-                  DevFlow gives your team everything they need to plan, track, and ship great software — with the reliability your projects deserve.
-                </p>
-
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <motion.button
-                    onClick={() => navigate('/register')}
-                    className="px-6 py-3 bg-[#0052CC] hover:bg-[#0043A6] text-white font-semibold rounded-md transition-colors text-sm shadow-sm"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    Get started — it's free
-                  </motion.button>
-                  <motion.button
-                    onClick={() => navigate('/login')}
-                    className="px-6 py-3 bg-white hover:bg-[#F4F5F7] border border-[#DFE1E6] text-[#172B4D] font-semibold rounded-md transition-colors text-sm"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    Already have an account →
-                  </motion.button>
-                </div>
-              </motion.div>
-
-              {/* DEMO BOARD */}
-              <motion.div
-                className="mt-14 bg-white border border-[#DFE1E6] rounded-2xl shadow-xl overflow-hidden text-left"
-                initial={{ opacity: 0, y: 40 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3, duration: 0.7 }}
-              >
-                {/* Window chrome */}
-                <div className="bg-[#F4F5F7] border-b border-[#DFE1E6] px-4 py-2.5 flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-[#FF5F57]" />
-                  <div className="w-3 h-3 rounded-full bg-[#FEBC2E]" />
-                  <div className="w-3 h-3 rounded-full bg-[#28C840]" />
-                  <div className="ml-4 flex-1 bg-white border border-[#DFE1E6] rounded px-3 py-1 text-xs text-[#5E6C84]">
-                    devflow.app/projects/1/board
-                  </div>
-                </div>
-
-                {/* Board header */}
-                <div className="flex items-center gap-3 px-5 py-3 border-b border-[#DFE1E6]">
-                  <img src="/logo.png" alt="" className="w-5 h-5 object-contain"
-                    onError={(e) => e.target.style.display = 'none'} />
-                  <span className="text-sm font-semibold text-[#172B4D]">DevFlow Backend</span>
-                  <span className="text-xs text-[#5E6C84]">• 6 tasks</span>
-                  <div className="ml-auto flex gap-2">
-                    <span className="text-xs bg-[#0052CC] text-white px-2 py-0.5 rounded font-medium">Board</span>
-                    <span className="text-xs text-[#5E6C84] px-2 py-0.5 rounded border border-[#DFE1E6]">Backlog</span>
-                  </div>
-                </div>
-
-                {/* Kanban */}
-                <div className="p-5 grid grid-cols-4 gap-3 bg-[#FAFBFC]">
-                  {STATUSES.map((status, si) => (
-                    <div key={status.label}>
-                      <div className="flex items-center gap-2 mb-3">
-                        <span
-                          className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                          style={{ backgroundColor: status.color, color: status.text }}
-                        >
-                          {status.label}
-                        </span>
-                        <span className="text-xs text-[#5E6C84]">
-                          {DEMO_TASKS.filter(t => t.status === si).length}
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        {DEMO_TASKS.filter(t => t.status === si).map((task, ti) => (
-                          <motion.div
-                            key={task.title}
-                            className="bg-white border border-[#DFE1E6] rounded-lg p-3 shadow-sm hover:shadow-md hover:border-[#0052CC]/40 transition-all cursor-pointer"
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.5 + ti * 0.08 }}
-                          >
-                            <div className="flex items-start gap-1.5 mb-2">
-                              <div
-                                className="w-2 h-2 rounded-full flex-shrink-0 mt-1"
-                                style={{ backgroundColor: task.priority }}
-                              />
-                              <p className="text-xs font-medium text-[#172B4D] leading-snug">{task.title}</p>
-                            </div>
-                            <span
-                              className="text-[10px] px-1.5 py-0.5 rounded font-medium"
-                              style={{ backgroundColor: task.labelBg, color: task.labelText }}
-                            >
-                              {task.label}
-                            </span>
-                          </motion.div>
-                        ))}
-                        {DEMO_TASKS.filter(t => t.status === si).length === 0 && (
-                          <div className="border-2 border-dashed border-[#DFE1E6] rounded-lg p-3 text-center">
-                            <p className="text-xs text-[#B3BAC5]">+ Add task</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            </section>
-
-            {/* SOCIAL PROOF BAR */}
-            <section className="py-10 border-y border-[#DFE1E6] bg-[#FAFBFC]">
-              <div className="max-w-4xl mx-auto px-6 flex flex-wrap justify-center gap-10 text-center">
-                {[
-                  { value: '15+', label: 'API Endpoints' },
-                  { value: '< 100ms', label: 'Avg Response Time' },
-                  { value: 'JWT + RBAC', label: 'Security Model' },
-                  { value: '100%', label: 'Free to Use' },
-                ].map((stat, i) => (
-                  <motion.div
-                    key={stat.label}
-                    initial={{ opacity: 0, y: 16 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.08 }}
-                    viewport={{ once: true }}
-                  >
-                    <div className="text-2xl font-bold text-[#172B4D]">{stat.value}</div>
-                    <div className="text-xs text-[#5E6C84] mt-1">{stat.label}</div>
-                  </motion.div>
-                ))}
-              </div>
-            </section>
-
-            {/* FEATURES */}
-            <section id="features" className="py-20 px-6 max-w-6xl mx-auto">
-              <motion.div
-                className="text-center mb-14"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-              >
-                <h2 className="text-3xl font-bold text-[#172B4D] mb-3">
-                  Everything your team needs to ship
-                </h2>
-                <p className="text-[#5E6C84] max-w-lg mx-auto">
-                  From task creation to delivery — DevFlow keeps your team aligned and your projects moving.
-                </p>
-              </motion.div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {features.map((f, i) => (
-                  <motion.div
-                    key={f.title}
-                    className="bg-white border border-[#DFE1E6] rounded-xl p-6 hover:shadow-md hover:border-[#0052CC]/30 transition-all"
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.07 }}
-                    viewport={{ once: true }}
-                    whileHover={{ y: -3 }}
-                  >
-                    <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center mb-4"
-                      style={{ backgroundColor: f.color + '15', color: f.color }}
-                    >
-                      {f.icon}
-                    </div>
-                    <h3 className="text-sm font-semibold text-[#172B4D] mb-2">{f.title}</h3>
-                    <p className="text-xs text-[#5E6C84] leading-relaxed">{f.desc}</p>
-                  </motion.div>
-                ))}
-              </div>
-            </section>
-
-            {/* HOW IT WORKS */}
-            <section className="py-16 bg-[#FAFBFC] border-y border-[#DFE1E6]">
-              <div className="max-w-4xl mx-auto px-6 text-center">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
+                Open Verb →
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => navigate('/login')}
+                  className="text-xs font-semibold px-3 py-2 text-[var(--text)] hover:text-[#5B5CE6] transition-colors"
                 >
-                  <h2 className="text-2xl font-bold text-[#172B4D] mb-10">Get started in minutes</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-                    {[
-                      { step: '1', title: 'Create your account', desc: 'Sign up free — no credit card required.' },
-                      { step: '2', title: 'Set up your project', desc: 'Create a project and invite your team members.' },
-                      { step: '3', title: 'Start tracking', desc: 'Add tasks, assign work, and ship faster together.' },
-                    ].map((s, i) => (
-                      <motion.div
-                        key={s.step}
-                        initial={{ opacity: 0, y: 16 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.1 }}
-                        viewport={{ once: true }}
-                      >
-                        <div className="w-10 h-10 bg-[#0052CC] text-white rounded-full flex items-center justify-center font-bold text-sm mx-auto mb-4">
-                          {s.step}
-                        </div>
-                        <h3 className="text-sm font-semibold text-[#172B4D] mb-2">{s.title}</h3>
-                        <p className="text-xs text-[#5E6C84]">{s.desc}</p>
-                      </motion.div>
-                    ))}
-                  </div>
-                </motion.div>
-              </div>
-            </section>
+                  Log in
+                </button>
+                <button
+                  onClick={() => navigate('/register')}
+                  className="px-4 py-2 rounded-full bg-[#5B5CE6] hover:bg-[#4B4CD4] text-white text-xs font-bold tracking-wide transition-colors"
+                >
+                  Get started
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </nav>
 
-            {/* CTA */}
-            <section className="py-24 px-6 text-center bg-[#0052CC]">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-              >
-                <h2 className="text-3xl font-bold text-white mb-3">
-                  Ready to work better, together?
-                </h2>
-                <p className="text-[#B3D4FF] mb-8 max-w-md mx-auto text-sm">
-                  Join your team on DevFlow and start managing projects the way great teams do.
-                </p>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <motion.button
-                    onClick={() => navigate('/register')}
-                    className="px-6 py-3 bg-white hover:bg-[#F4F5F7] text-[#0052CC] font-semibold rounded-md transition-colors text-sm"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    Get started — it's free
-                  </motion.button>
-                  <motion.button
-                    onClick={() => navigate('/login')}
-                    className="px-6 py-3 border border-white/30 hover:bg-white/10 text-white font-semibold rounded-md transition-colors text-sm"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    Log in
-                  </motion.button>
-                </div>
-              </motion.div>
-            </section>
+      {/* ── POSTER HERO SECTION (Exact Poster Aesthetic from Image) ── */}
+      <section className="py-8 sm:py-12 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto poster-card bg-[#121213] text-white rounded-[2rem] relative overflow-hidden px-6 sm:px-12 pt-8 pb-10">
+          {/* Background organic loop curves */}
+          <PosterLoopCurves className="absolute inset-0 w-full h-full" />
 
-            {/* FOOTER */}
-            <footer className="border-t border-[#DFE1E6] py-8 px-6 bg-white">
-              <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <img src="/logo.png" alt="DevFlow" className="w-5 h-5 object-contain"
-                    onError={(e) => e.target.style.display = 'none'} />
-                  <span className="text-xs text-[#5E6C84] font-medium">DevFlow</span>
-                  <span className="text-xs text-[#B3BAC5]">— Built by Lakshay Aneja</span>
-                </div>
-                <div className="flex gap-5">
-                  <a href="https://github.com/LAKSHAYANEJA/DevFlow" target="_blank" rel="noreferrer"
-                    className="text-xs text-[#5E6C84] hover:text-[#172B4D] transition-colors">GitHub</a>
-                  <a href="https://devflow-fcbo.onrender.com/swagger-ui/index.html" target="_blank" rel="noreferrer"
-                    className="text-xs text-[#5E6C84] hover:text-[#172B4D] transition-colors">API Docs</a>
-                  <a href="https://linkedin.com/in/lakshayaneja4976" target="_blank" rel="noreferrer"
-                    className="text-xs text-[#5E6C84] hover:text-[#172B4D] transition-colors">LinkedIn</a>
-                </div>
-              </div>
-            </footer>
+          {/* Poster Top Chrome Row: ○○○ | STUDIO RELEASE | × */}
+          <div className="relative z-10 flex items-center justify-between mb-7">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-full border-[1.5px] border-white/85" />
+              <span className="w-3.5 h-3.5 rounded-full border-[1.5px] border-white/85" />
+              <span className="w-3.5 h-3.5 rounded-full border-[1.5px] border-white/85" />
+            </div>
 
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1A1A1F] border border-white/20 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#E2F474]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F49AC1]" />
+              Sprint & Kanban • 26
+            </span>
+
+            <button
+              onClick={() => navigate(user ? '/projects' : '/register')}
+              className="text-white/80 hover:text-[#E2F474] transition-colors text-xl leading-none font-light"
+              title="Open Workspace"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Poster Main Headline: Prominent Highlighted VERB + Compact Feature Strip */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="relative z-10 flex flex-col items-center text-center mb-8"
+          >
+            <div className="relative inline-flex items-center justify-center px-6 py-3 rounded-3xl bg-white/[0.03] border border-white/10 shadow-[0_0_50px_rgba(91,92,230,0.22)]">
+              <VerbWordmark size="hero" onDark />
+              <span className="ml-3 -mt-6 px-2 py-0.5 rounded-full bg-[#E2F474] text-[#121213] font-mono text-[11px] font-bold tracking-wider">
+                v26
+              </span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono">
+              <span className="px-2.5 py-1 rounded-full bg-[#E2F474] text-[#121213] font-bold">
+                Drag & Drop Sprints
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#5B5CE6] text-white font-bold">
+                Live Audit Logs
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#F49AC1] text-[#121213] font-bold">
+                Team Workflows
+              </span>
+            </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+
+          {/* ── CENTER STAGE WITH FLOATING FLAT-VECTOR STICKERS ── */}
+          <div className="relative z-10 max-w-4xl mx-auto my-6">
+            <div className="grid grid-cols-1 md:grid-cols-12 items-center gap-6">
+              {/* LEFT COLLAGE CLUSTER */}
+              <div className="hidden md:flex md:col-span-3 flex-col items-end gap-5 relative pr-2">
+                <motion.div whileHover={{ y: -4, rotate: -3 }} className="self-start ml-2">
+                  <CodeBubble />
+                </motion.div>
+                <div className="flex items-center gap-5 w-full justify-between px-2">
+                  <PinkPyramid />
+                  <GearIcon size={30} />
+                </div>
+                <motion.div whileHover={{ scale: 1.05 }} className="self-center">
+                  <CssBubble label="API" />
+                </motion.div>
+                <div className="w-full flex items-end justify-between -ml-10 pt-2">
+                  <PinkHandCursor className="-ml-4" />
+                  <TypographyTile className="mb-1" />
+                </div>
+              </div>
+
+              {/* CENTER SHOWCASE FRAME */}
+              <div className="md:col-span-6 flex flex-col items-center">
+                {/* Password Pill (***) floating above center box */}
+                <PasswordPill className="mb-5" value="***" />
+
+                {/* Periwinkle Stipple Showcase Box + White Chrome Outline */}
+                <div className="relative w-full max-w-[330px]">
+                  {/* Back Periwinkle Textured Square */}
+                  <div className="w-full aspect-square bg-[#5B5CE6] bg-stipple rounded-2xl p-6 flex flex-col justify-center relative overflow-hidden">
+                    {/* Crisp White Inner Frame with ○○○ and ⌄ + ⊞ */}
+                    <div className="absolute inset-2.5 rounded-xl border-[1.5px] border-white/90 pointer-events-none" />
+
+                    {/* Frame top icons */}
+                    <div className="absolute top-5 left-5 right-5 flex items-center justify-between text-white/95">
+                      <div className="flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-full border border-white" />
+                        <span className="w-2.5 h-2.5 rounded-full border border-white" />
+                        <span className="w-2.5 h-2.5 rounded-full border border-white" />
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-mono">
+                        <span className="w-4 h-4 rounded-full border border-white inline-flex items-center justify-center text-[9px]">⌄</span>
+                        <span>+</span>
+                        <span>⊞</span>
+                      </div>
+                    </div>
+
+                    {/* Interactive Highlighted Feature Card Inside Frame */}
+                    <div className="relative z-10 mt-6 bg-[#121213] border-[1.5px] border-white/90 rounded-2xl p-4 text-left shadow-xl">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#E2F474] text-[#121213] text-[10px] font-mono font-bold uppercase">
+                          verb.studio
+                        </span>
+                        <span className="text-[10px] font-mono text-[#F49AC1]">LIVE v2</span>
+                      </div>
+                      <h3 className="text-base font-bold text-white leading-snug mb-1.5">
+                        {PILLARS[activePillar].headline}
+                      </h3>
+                      <p className="text-xs text-zinc-300 leading-relaxed mb-4">
+                        {PILLARS[activePillar].detail}
+                      </p>
+                      <div className="flex items-center justify-between pt-2.5 border-t border-white/15">
+                        <div className="flex -space-x-1.5">
+                          <span className="w-6 h-6 rounded-full bg-[#E2F474] text-[#121213] text-[10px] font-bold flex items-center justify-center border border-[#121213]">VB</span>
+                          <span className="w-6 h-6 rounded-full bg-[#F49AC1] text-[#121213] text-[10px] font-bold flex items-center justify-center border border-[#121213]">LA</span>
+                        </div>
+                        <button
+                          onClick={() => navigate(user ? '/projects' : '/register')}
+                          className="text-[11px] font-bold text-[#E2F474] hover:underline"
+                        >
+                          {user ? 'Open Boards →' : 'Launch App →'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mobile inline stickers */}
+                  <div className="flex md:hidden items-center justify-center gap-3 mt-4">
+                    <CodeBubble className="scale-75" />
+                    <BracesBubble className="scale-75" />
+                    <TypographyTile className="scale-90" />
+                  </div>
+                </div>
+
+                {/* Acid Lime Starburst below center frame */}
+                <LimeStarburst className="mt-5" size={52} />
+              </div>
+
+              {/* RIGHT COLLAGE CLUSTER */}
+              <div className="hidden md:flex md:col-span-3 flex-col items-start gap-5 relative pl-2">
+                <motion.div whileHover={{ y: -4, rotate: 2 }} className="-mt-6">
+                  <CreamBrowserWindow />
+                </motion.div>
+                <div className="flex items-center justify-between w-full">
+                  <motion.div whileHover={{ scale: 1.06 }}>
+                    <BracesBubble />
+                  </motion.div>
+                  <LimeHandStylus className="-mr-12" />
+                </div>
+                <div className="flex items-center justify-between w-full pr-2">
+                  <DualRing size={38} />
+                  <PeriwinkleSplash size={82} className="-mr-4" />
+                </div>
+                <ChecklistIcon className="-mt-3" />
+              </div>
+            </div>
+          </div>
+
+          {/* ── 3 SIGNATURE PILLS ROW (WEB DESIGN / UI DESIGN / UX DESIGN layout) ── */}
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-8 mb-6">
+            {PILLARS.map((pillar, index) => {
+              const isSelected = activePillar === index;
+              return (
+                <button
+                  key={pillar.id}
+                  onClick={() => setActivePillar(index)}
+                  className={`px-6 py-2.5 rounded-full border-[1.5px] text-xs font-bold tracking-wider uppercase transition-transform hover:-translate-y-0.5 ${
+                    pillar.style
+                  } ${isSelected ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-[#121213]' : ''}`}
+                >
+                  {pillar.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Poster Copy & Action Row */}
+          <div className="relative z-10 max-w-xl mx-auto text-center mb-10">
+            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-6">
+              Verb is the focused project management workspace built for software teams.
+              Plan sprints, track tasks across Kanban columns, and collaborate with crisp speed.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                onClick={() => navigate(user ? '/projects' : '/register')}
+                className="px-6 py-3 rounded-full bg-[#E2F474] hover:bg-[#d6ec58] text-[#121213] text-xs font-bold tracking-wide uppercase transition-all"
+              >
+                {user ? 'Go to Projects →' : 'Create Free Account →'}
+              </button>
+              <a
+                href="#demo"
+                className="px-6 py-3 rounded-full border-[1.5px] border-white/30 hover:border-white text-white text-xs font-bold tracking-wide uppercase transition-all"
+              >
+                Try Interactive Board
+              </a>
+            </div>
+          </div>
+
+          {/* Poster Bottom Footer Strip */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/10 text-xs text-zinc-400">
+            <div className="flex items-center gap-2.5">
+              <a
+                href="https://github.com/LAKSHAYANEJA/DevFlow"
+                target="_blank"
+                rel="noreferrer"
+                className="w-6 h-6 rounded-full bg-[#5B5CE6] text-white flex items-center justify-center font-mono text-[10px] font-bold hover:bg-[#E2F474] hover:text-[#121213] transition-colors"
+                title="GitHub"
+              >
+                GH
+              </a>
+              <a
+                href="https://devflow-fcbo.onrender.com/swagger-ui/index.html"
+                target="_blank"
+                rel="noreferrer"
+                className="w-6 h-6 rounded-full bg-[#5B5CE6] text-white flex items-center justify-center font-mono text-[10px] font-bold hover:bg-[#E2F474] hover:text-[#121213] transition-colors"
+                title="API Docs"
+              >
+                SW
+              </a>
+              <a
+                href="https://linkedin.com/in/lakshayaneja4976"
+                target="_blank"
+                rel="noreferrer"
+                className="w-6 h-6 rounded-full bg-[#5B5CE6] text-white flex items-center justify-center font-mono text-[10px] font-bold hover:bg-[#E2F474] hover:text-[#121213] transition-colors"
+                title="LinkedIn"
+              >
+                IN
+              </a>
+              <span className="font-mono text-white/80 ml-1">@verb.tracker</span>
+            </div>
+            <span className="font-mono text-white/80">verb.dev</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── INTERACTIVE KANBAN DEMO SECTION ── */}
+      <section id="demo" className="py-12 px-6 max-w-6xl mx-auto">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="verb-pill mb-2">Interactive Sandbox</span>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text)]">
+              Drag or click any card to move status
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-[var(--text-secondary)]">
+            Live state preview • verb://workspace/sprint-26
+          </span>
+        </div>
+
+        <div className="bg-[#121213] text-white rounded-3xl border-[1.5px] border-black/15 dark:border-white/15 overflow-hidden shadow-2xl">
+          {/* Window Bar */}
+          <div className="bg-[#1A1A1F] border-b border-white/10 px-5 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-[#F49AC1]" />
+              <span className="w-3 h-3 rounded-full bg-[#E2F474]" />
+              <span className="w-3 h-3 rounded-full bg-[#5B5CE6]" />
+              <span className="ml-3 font-mono text-xs text-zinc-400">verb / core-platform / board</span>
+            </div>
+            <span className="px-3 py-0.5 rounded-full bg-[#5B5CE6] text-white font-mono text-[10px] font-bold">
+              {demoTasks.length} TASKS
+            </span>
+          </div>
+
+          <DndContext
+            sensors={demoSensors}
+            collisionDetection={closestCorners}
+            onDragStart={({ active }) => {
+              const tid = Number(String(active.id).replace('demo-task-', ''));
+              setActiveDemoTask(demoTasks.find((t) => t.id === tid) || null);
+            }}
+            onDragEnd={handleDemoDragEnd}
+            onDragCancel={() => setActiveDemoTask(null)}
+          >
+            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {STATUSES.map((st, statusIdx) => {
+                const colTasks = demoTasks.filter((t) => t.status === statusIdx);
+                return (
+                  <DemoDroppableColumn
+                    key={st.label}
+                    st={st}
+                    statusIdx={statusIdx}
+                    colTasks={colTasks}
+                    onCycle={cycleDemoTask}
+                  />
+                );
+              })}
+            </div>
+            <DragOverlay dropAnimation={null}>
+              {activeDemoTask ? (
+                <div className="w-[240px] bg-[#121213] border-2 border-[#5B5CE6] rounded-xl p-3.5 shadow-2xl rotate-1">
+                  <DemoCardBody task={activeDemoTask} />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+
+          <div className="bg-[#1A1A1F] border-t border-white/10 px-5 py-2.5 flex items-center justify-between gap-3 text-[11px] font-mono">
+            <span className="text-[#E2F474] font-bold">AUDIT LOG PREVIEW</span>
+            <span className="text-zinc-300 truncate">{lastDemoLog}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FEATURES SECTION ── */}
+      <section id="features" className="py-16 px-6 max-w-6xl mx-auto">
+        <div className="text-center mb-12">
+          <span className="verb-pill mb-3">Built for Engineers</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text)]">
+            Everything your team needs to ship
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="verb-card p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-5">
+                  <span className={`px-3 py-1 rounded-xl font-mono text-xs font-bold ${f.accent}`}>
+                    {f.tag}
+                  </span>
+                  <span className="w-2 h-2 rounded-full bg-[#5B5CE6]" />
+                </div>
+                <h3 className="text-base font-bold text-[var(--text)] mb-2">{f.title}</h3>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{f.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── FOOTER ── */}
+      <footer className="border-t border-black/10 dark:border-white/10 py-8 px-6 bg-[var(--surface)]">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+          <div className="flex items-center gap-3">
+            <VerbWordmark />
+            <span>•</span>
+            <span>Verb Project Tracker</span>
+          </div>
+          <div className="flex gap-6 font-medium">
+            <a href="https://github.com/LAKSHAYANEJA/DevFlow" target="_blank" rel="noreferrer" className="hover:text-[#5B5CE6]">
+              GitHub
+            </a>
+            <a href="https://devflow-fcbo.onrender.com/swagger-ui/index.html" target="_blank" rel="noreferrer" className="hover:text-[#5B5CE6]">
+              Swagger API
+            </a>
+            <a href="https://linkedin.com/in/lakshayaneja4976" target="_blank" rel="noreferrer" className="hover:text-[#5B5CE6]">
+              LinkedIn
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

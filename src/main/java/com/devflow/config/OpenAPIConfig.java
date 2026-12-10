@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @OpenAPIDefinition(
     info = @Info(
-        title = "DevFlow API",
+        title = "Verb API",
         version = "1.0",
         description = "Developer Task and PR Tracker - production-grade REST API " + 
         "with JWT auth, Redis caching, rate limiting and optimistic locking"

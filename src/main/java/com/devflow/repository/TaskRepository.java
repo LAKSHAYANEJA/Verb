@@ -22,7 +22,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
         AND (:status IS NULL OR t.status = :status)
         AND (:assigneeId IS NULL OR t.assignee.id = :assigneeId)
         AND (:labelId IS NULL OR l.id = :labelId)
-        ORDER BY t.createdAt DESC
+        ORDER BY t.createdAt DESC, t.id DESC
     """)
     Page<Task> findByProjectIdWithFilters(
             @Param("projectId") Long projectId,

@@ -2,12 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="DevFlow — Project management built for development teams. Track tasks, collaborate, and ship faster." />
-    <meta property="og:title" content="DevFlow — Manage projects the right way" />
-    <meta property="og:description" content="Plan, track, and ship great software with your team." />
-    <title>DevFlow — Project Management for Dev Teams</title>
+    <meta name="description" content="Verb — Project management built for development teams. Track tasks, collaborate, and ship faster." />
+    <meta property="og:title" content="Verb — Manage projects the right way" />
+    <meta property="og:description" content="Plan, track, and ship great software with your team on Verb." />
+    <title>Verb — Project Management for Dev Teams</title>
+
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Prevent dark/light mode flash on initial load -->
+    <script>
+      (function () {
+        try {
+          var d = localStorage.getItem('darkMode');
+          if (d === null || d === 'true') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

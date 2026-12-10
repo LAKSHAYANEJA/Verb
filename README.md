@@ -1,4 +1,4 @@
-# DevFlow - Developer Task & PR Tracker
+# Verb - Developer Task & PR Tracker
 
 A production-grade project management REST API built for software development teams.
 

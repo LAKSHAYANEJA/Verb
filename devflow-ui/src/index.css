@@ -1,35 +1,89 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --primary: #0052CC;
-  --primary-hover: #0043A6;
-  --bg: #FFFFFF;
-  --surface: #F4F5F7;
-  --border: #DFE1E6;
-  --text: #172B4D;
-  --text-secondary: #6B778C;
-  --success: #36B37E;
-  --danger: #FF5630;
-  --warning: #FFAB00;
+  --font-family: 'Space Grotesk', system-ui, sans-serif;
+  --bg: #F3EFE0;
+  --surface: #FAF8F2;
+  --card: #EAE5D3;
+  --border: #D6D0BD;
+  --border-crisp: #121213;
+  --text: #121213;
+  --text-secondary: #52525B;
+  --primary: #5B5CE6;
+  --primary-hover: #4B4CD4;
+  --accent-lime: #E2F474;
+  --accent-pink: #F49AC1;
+  --accent-cream: #F3EFE0;
 }
 
-.dark{
-  --bg: #0D1117;
-  --surface: #161B22;
-  --border: #30363D;
-  --text: #E6EDF3;
-  --text-secondary: #8B949E;
+.dark {
+  --bg: #121213;
+  --surface: #1A1A1F;
+  --card: #232329;
+  --border: #2E2E36;
+  --border-crisp: rgba(255, 255, 255, 0.85);
+  --text: #FFFFFF;
+  --text-secondary: #A1A1AA;
+  --primary: #5B5CE6;
+  --primary-hover: #6C6DF0;
 }
 
-*{box-sizing: border-box;}
+* {
+  box-sizing: border-box;
+}
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-family);
   background-color: var(--bg);
   color: var(--text);
   margin: 0;
-  /* padding: 0; */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle dot pattern for studio backdrops */
+.bg-studio-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Stippled texture overlay matching the blue center box in poster */
+.bg-stipple {
+  background-image: radial-gradient(rgba(18, 18, 19, 0.18) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: 0 0, 7px 7px;
+}
+
+/* Signature pill badge */
+.verb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 138, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 138, 0.5);
 }

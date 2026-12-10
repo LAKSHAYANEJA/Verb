@@ -29,6 +29,7 @@ import com.devflow.entity.ActivityLog;
 import com.devflow.dto.ActivityLogResponse;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -87,9 +88,12 @@ public class TaskService {
 
         Task task = Task.builder().project(project)
         .title(request.title()).description(request.description())
+        .status(request.status() != null ? request.status() : TaskStatus.TODO)
         .priority(request.priority() != null ? request.priority() : TaskPriority.MEDIUM).assignee(assignee).dueDate(request.dueDate()).build();
-    
-        return toSummary(taskRepository.save(task));
+
+        Task saved = taskRepository.save(task);
+        logActivity(saved, user, "TASK_CREATED", null, saved.getStatus().name());
+        return toSummary(saved);
     }
 
     // ----- LIST TASK FOR PROJECT -----
@@ -150,29 +154,56 @@ public class TaskService {
 
         verifyProjectAccess(task.getProject().getId(), user);
 
-        if(request.title() != null) task.setTitle(request.title());
-        if(request.description() != null) task.setDescription(request.description());
-        if(request.priority() != null) task.setPriority(request.priority());
-        if(request.dueDate() != null) task.setDueDate(request.dueDate());
-        if(request.prUrl() != null) task.setPrUrl(request.prUrl());
+        String oldTitle = task.getTitle();
+        TaskStatus oldStatus = task.getStatus();
+        TaskPriority oldPriority = task.getPriority();
+        java.time.LocalDate oldDueDate = task.getDueDate();
 
-        if(request.assigneeId() != null) {
-            User assignee = userRepository.findById(request.assigneeId()).orElseThrow(() -> new RuntimeException("Assignee not found"));
-            
-            String oldAssignee = task.getAssignee() != null ? 
-            task.getAssignee().getName() : "unassigned";
-            task.setAssignee(assignee);
+        if (request.title() != null) task.setTitle(request.title());
+        if (request.description() != null) task.setDescription(request.description());
+        if (request.status() != null) task.setStatus(request.status());
+        if (request.priority() != null) task.setPriority(request.priority());
+        if (request.dueDate() != null) task.setDueDate(request.dueDate());
+        if (request.prUrl() != null) task.setPrUrl(request.prUrl());
 
-            activityLogRepository.save(ActivityLog.builder()
-            .task(task)
-            .actor(user)
-            .action("ASSIGNEE_CHANGED")
-            .oldValue(oldAssignee)
-            .newValue(assignee.getName())
-            .build());
+        User newAssignee = null;
+        String oldAssigneeName = null;
+        if (request.assigneeId() != null) {
+            newAssignee = userRepository.findById(request.assigneeId())
+                    .orElseThrow(() -> new RuntimeException("Assignee not found"));
+            if (task.getAssignee() == null || !task.getAssignee().getId().equals(newAssignee.getId())) {
+                oldAssigneeName = task.getAssignee() != null ? task.getAssignee().getName() : "unassigned";
+                task.setAssignee(newAssignee);
+            } else {
+                newAssignee = null;
+            }
         }
 
-        return toSummary(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+
+        if (request.title() != null && !Objects.equals(oldTitle, request.title())) {
+            logActivity(saved, user, "TITLE_CHANGED", oldTitle, request.title());
+        }
+        if (request.status() != null && oldStatus != request.status()) {
+            logActivity(saved, user, "STATUS_CHANGED", oldStatus.name(), request.status().name());
+        }
+        if (request.priority() != null && oldPriority != request.priority()) {
+            logActivity(saved, user, "PRIORITY_CHANGED", oldPriority.name(), request.priority().name());
+        }
+        if (request.dueDate() != null && !Objects.equals(oldDueDate, request.dueDate())) {
+            logActivity(
+                    saved,
+                    user,
+                    "DUE_DATE_CHANGED",
+                    oldDueDate != null ? oldDueDate.toString() : "none",
+                    request.dueDate().toString()
+            );
+        }
+        if (newAssignee != null) {
+            logActivity(saved, user, "ASSIGNEE_CHANGED", oldAssigneeName, newAssignee.getName());
+        }
+
+        return toSummary(saved);
     }
 
     // ----- UPDATE STATUS -----
@@ -184,20 +215,27 @@ public class TaskService {
 
         verifyProjectAccess(task.getProject().getId(), user);
 
+        if (task.getStatus() == request.status()) {
+            return toSummary(task);
+        }
+
         String oldStatus = task.getStatus().name();
         task.setStatus(request.status());
 
         Task saved = taskRepository.save(task);
-
-        activityLogRepository.save(ActivityLog.builder()
-        .task(saved)
-        .actor(user)
-        .action("STATUS_CHANGED")
-        .oldValue(oldStatus)
-        .newValue(request.status().name())
-        .build());
+        logActivity(saved, user, "STATUS_CHANGED", oldStatus, request.status().name());
 
         return toSummary(saved);
+    }
+
+    private void logActivity(Task task, User actor, String action, String oldValue, String newValue) {
+        activityLogRepository.save(ActivityLog.builder()
+                .task(task)
+                .actor(actor)
+                .action(action)
+                .oldValue(oldValue)
+                .newValue(newValue)
+                .build());
     }
 
     // ----- SOFT DELETE -----
@@ -233,6 +271,13 @@ public class TaskService {
             log.getNewValue(),
             log.getCreatedAt()
         )).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ActivityLogResponse.ProjectEntry> getProjectActivity(Long projectId) {
+        User user = getCurrentUser();
+        verifyProjectAccess(projectId, user);
+        return activityLogRepository.findProjectActivity(projectId, PageRequest.of(0, 50));
     }
 
 

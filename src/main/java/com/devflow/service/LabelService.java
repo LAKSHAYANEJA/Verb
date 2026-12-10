@@ -2,6 +2,7 @@ package com.devflow.service;
 
 import com.devflow.dto.LabelRequest;
 import com.devflow.dto.LabelResponse;
+import com.devflow.entity.ActivityLog;
 import com.devflow.entity.Label;
 import com.devflow.entity.Project;
 import com.devflow.entity.Task;
@@ -22,6 +23,7 @@ public class LabelService {
     private final ProjectMemberRepository projectMemberRepository;
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final ActivityLogRepository activityLogRepository;
 
     private User getCurrentUser(){
         String email = SecurityContextHolder.getContext()
@@ -86,8 +88,17 @@ public class LabelService {
             throw new RuntimeException("Label does not belong to this task's project");
         }
 
-        task.getLabels().add(label);
+        boolean added = task.getLabels().add(label);
         taskRepository.save(task);
+        if (added) {
+            activityLogRepository.save(ActivityLog.builder()
+                    .task(task)
+                    .actor(user)
+                    .action("LABEL_ADDED")
+                    .oldValue(null)
+                    .newValue(label.getName())
+                    .build());
+        }
     }
 
     // ----- REMOVE LABEL FROM TASK -----
@@ -100,8 +111,24 @@ public class LabelService {
 
         verifyProjectAccess(task.getProject().getId(), user);
 
+        String removedName = task.getLabels().stream()
+                .filter(l -> l.getId().equals(labelId))
+                .map(Label::getName)
+                .findFirst()
+                .orElse(null);
+
         task.getLabels().removeIf(label -> label.getId().equals(labelId));
         taskRepository.save(task);
+
+        if (removedName != null) {
+            activityLogRepository.save(ActivityLog.builder()
+                    .task(task)
+                    .actor(user)
+                    .action("LABEL_REMOVED")
+                    .oldValue(removedName)
+                    .newValue(null)
+                    .build());
+        }
     }
 
     private LabelResponse.Summary toSummary(Label l){

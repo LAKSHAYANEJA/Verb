@@ -73,6 +73,11 @@ public class TaskController {
     {
         return ResponseEntity.ok(taskService.getActivity(id));
     }
+
+    @GetMapping("/api/v1/projects/{projectId}/activity")
+    public ResponseEntity<List<ActivityLogResponse.ProjectEntry>> getProjectActivity(@PathVariable Long projectId) {
+        return ResponseEntity.ok(taskService.getProjectActivity(projectId));
+    }
     
     
     
