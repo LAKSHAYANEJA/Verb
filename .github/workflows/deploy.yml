@@ -39,5 +39,52 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
+            NEW_JAR="/home/ubuntu/devflow/devflow-0.0.1-SNAPSHOT.jar"
+            echo "=== Uploaded JAR ==="
+            ls -lh "$NEW_JAR"
+
+            echo "=== devflow.service config ==="
+            sudo systemctl cat devflow --no-pager || true
+
+            WORK_DIR=$(sudo systemctl show devflow -p WorkingDirectory --value || true)
+            RAW_EXEC=$(sudo systemctl show devflow -p ExecStart --value | grep -oE '[^ =;{}]+\.jar' | head -n1 || true)
+            EXEC_JAR=""
+            if [ -n "$RAW_EXEC" ]; then
+              case "$RAW_EXEC" in
+                /*) EXEC_JAR="$RAW_EXEC" ;;
+                *) [ -n "$WORK_DIR" ] && EXEC_JAR="$WORK_DIR/$RAW_EXEC" || EXEC_JAR="/home/ubuntu/devflow/$RAW_EXEC" ;;
+              esac
+            fi
+
+            echo "Detected service JAR path: ${EXEC_JAR:-none}"
+            if [ -n "$EXEC_JAR" ] && [ "$EXEC_JAR" != "$NEW_JAR" ]; then
+              echo "Syncing uploaded JAR to $EXEC_JAR ..."
+              sudo mkdir -p "$(dirname "$EXEC_JAR")"
+              sudo cp -f "$NEW_JAR" "$EXEC_JAR"
+            fi
+
             sudo systemctl restart devflow
-            sudo systemctl status devflow --no-pager
+            sleep 3
+            sudo systemctl status devflow --no-pager || true
+
+            echo "=== Waiting for local :8080 /api-docs to serve Verb API ==="
+            for i in $(seq 1 18); do
+              if curl -fsS http://localhost:8080/api-docs 2>/dev/null | grep -q '"Verb API"'; then
+                echo "SUCCESS: EC2 backend on :8080 is now serving Verb API!"
+                exit 0
+              fi
+              sleep 2
+            done
+
+            echo "ERROR: :8080 is not serving Verb API after restart."
+            echo "=== Live /api-docs title check ==="
+            curl -fsS http://localhost:8080/api-docs | head -c 300 || true
+            echo ""
+            echo "=== Port 8080 listeners ==="
+            sudo ss -tlnp | grep 8080 || true
+            echo "=== Running java processes ==="
+            ps aux | grep '[j]ava' || true
+            echo "=== Recent devflow journal logs ==="
+            sudo journalctl -u devflow -n 50 --no-pager || true
+            exit 1
