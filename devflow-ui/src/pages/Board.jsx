@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -249,6 +249,11 @@ export default function Board() {
     title: '', description: '', priority: 'MEDIUM', dueDate: '',
   });
   const [creating, setCreating] = useState(false);
+  const tasksRef = useRef([]);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -257,47 +262,93 @@ export default function Board() {
     useSensor(KeyboardSensor)
   );
 
-  const loadBoardData = useCallback(() => Promise.all([
+  const fetchPerTaskActivityFallback = useCallback(async (taskList) => {
+    const candidates = (taskList || []).slice(0, 20);
+    if (candidates.length === 0) {
+      setProjectActivity([]);
+      return;
+    }
+    const settled = await Promise.allSettled(
+      candidates.map((t) => api.get(`/api/v1/tasks/${t.id}/activity`))
+    );
+    const merged = [];
+    settled.forEach((result, idx) => {
+      if (result.status !== 'fulfilled' || !Array.isArray(result.value?.data)) return;
+      const t = candidates[idx];
+      result.value.data.forEach((entry) => {
+        merged.push({
+          ...entry,
+          id: `${t.id}-${entry.id}`,
+          taskId: t.id,
+          taskTitle: t.title,
+        });
+      });
+    });
+    merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    setProjectActivity(merged);
+  }, []);
+
+  const loadBoardData = useCallback(() => Promise.allSettled([
     api.get(`/api/v1/projects/${id}`),
     api.get(`/api/v1/projects/${id}/tasks?size=100`),
     api.get(`/api/v1/projects/${id}/labels`),
     api.get(`/api/v1/projects/${id}/activity`),
   ]), [id]);
 
-  const fetchProjectActivity = useCallback(async () => {
+  const applyBoardResults = useCallback(async (results, isCancelled = () => false) => {
+    if (isCancelled()) return;
+    const [projectRes, tasksRes, labelsRes, activityRes] = results;
+
+    if (projectRes.status === 'fulfilled') {
+      setProject(projectRes.value.data);
+    }
+
+    let loadedTasks = tasksRef.current;
+    if (tasksRes.status === 'fulfilled') {
+      loadedTasks = tasksRes.value.data?.content || tasksRes.value.data || [];
+      tasksRef.current = loadedTasks;
+      setTasks(loadedTasks);
+    } else {
+      const status = tasksRes.reason?.response?.status;
+      toast.error(status ? `Failed to load tasks (HTTP ${status})` : 'Failed to load board details');
+    }
+
+    if (labelsRes.status === 'fulfilled') {
+      setLabels(labelsRes.value.data || []);
+    }
+
+    if (activityRes.status === 'fulfilled') {
+      setProjectActivity(activityRes.value.data || []);
+    } else {
+      await fetchPerTaskActivityFallback(loadedTasks);
+    }
+  }, [fetchPerTaskActivityFallback]);
+
+  const fetchProjectActivity = useCallback(async (overrideTasks) => {
     try {
       const res = await api.get(`/api/v1/projects/${id}/activity`);
       setProjectActivity(res.data || []);
     } catch {
-      // Keep existing logs if refresh fails transiently
+      await fetchPerTaskActivityFallback(overrideTasks ?? tasksRef.current);
     }
-  }, [id]);
+  }, [id, fetchPerTaskActivityFallback]);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async ({ showSpinner = true } = {}) => {
+    if (showSpinner) setLoading(true);
     try {
-      const [projectRes, tasksRes, labelsRes, activityRes] = await loadBoardData();
-      setProject(projectRes.data);
-      setTasks(tasksRes.data.content || []);
-      setLabels(labelsRes.data || []);
-      setProjectActivity(activityRes.data || []);
+      const results = await loadBoardData();
+      await applyBoardResults(results);
     } catch {
       toast.error('Failed to load board details');
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
-  }, [loadBoardData]);
+  }, [loadBoardData, applyBoardResults]);
 
   useEffect(() => {
     let cancelled = false;
     loadBoardData()
-      .then(([projectRes, tasksRes, labelsRes, activityRes]) => {
-        if (cancelled) return;
-        setProject(projectRes.data);
-        setTasks(tasksRes.data.content || []);
-        setLabels(labelsRes.data || []);
-        setProjectActivity(activityRes.data || []);
-      })
+      .then((results) => applyBoardResults(results, () => cancelled))
       .catch(() => {
         if (!cancelled) toast.error('Failed to load board details');
       })
@@ -307,7 +358,7 @@ export default function Board() {
     return () => {
       cancelled = true;
     };
-  }, [loadBoardData]);
+  }, [loadBoardData, applyBoardResults]);
 
   const fetchActivity = async (taskId) => {
     try {
@@ -384,9 +435,11 @@ export default function Board() {
     if (!confirm('Delete this task?')) return;
     try {
       await api.delete(`/api/v1/tasks/${taskId}`);
-      setTasks(prev => prev.filter(t => t.id !== taskId));
+      const nextTasks = tasksRef.current.filter(t => t.id !== taskId);
+      tasksRef.current = nextTasks;
+      setTasks(nextTasks);
       setSelectedTask(null);
-      fetchProjectActivity();
+      fetchProjectActivity(nextTasks);
       toast.success('Task deleted');
     } catch {
       toast.error('Failed to delete task');
@@ -398,15 +451,29 @@ export default function Board() {
     if (creating) return;
     setCreating(true);
     try {
-      await api.post(`/api/v1/projects/${id}/tasks`, {
+      const res = await api.post(`/api/v1/projects/${id}/tasks`, {
         ...taskForm,
         status: createStatus,
         dueDate: taskForm.dueDate || null,
       });
+      let created = res.data;
+      if (created?.id && createStatus !== 'TODO' && created.status !== createStatus) {
+        try {
+          const patchRes = await api.patch(`/api/v1/tasks/${created.id}/status`, { status: createStatus });
+          created = patchRes.data;
+        } catch {
+          // Keep created task even if optional column move fails
+        }
+      }
+      if (created?.id) {
+        const nextTasks = [created, ...tasksRef.current.filter(t => t.id !== created.id)];
+        tasksRef.current = nextTasks;
+        setTasks(nextTasks);
+      }
       setShowCreateModal(false);
       setTaskForm({ title: '', description: '', priority: 'MEDIUM', dueDate: '' });
       toast.success('Task created!');
-      await fetchAll();
+      await fetchAll({ showSpinner: false });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create task');
     } finally {

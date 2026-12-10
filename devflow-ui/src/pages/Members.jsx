@@ -16,7 +16,7 @@ export default function Members() {
   const [email, setEmail] = useState('');
   const [inviting, setInviting] = useState(false);
 
-  const loadMembersData = useCallback(() => Promise.all([
+  const loadMembersData = useCallback(() => Promise.allSettled([
     api.get(`/api/v1/projects/${id}`),
     api.get(`/api/v1/projects/${id}/members`),
   ]), [id]);
@@ -26,8 +26,12 @@ export default function Members() {
     loadMembersData()
       .then(([projectRes, memberRes]) => {
         if (cancelled) return;
-        setProject(projectRes.data);
-        setMembers(memberRes.data);
+        if (projectRes.status === 'fulfilled') setProject(projectRes.value.data);
+        if (memberRes.status === 'fulfilled') {
+          setMembers(memberRes.value.data || []);
+        } else {
+          toast.error('Failed to load project members');
+        }
       })
       .catch(() => {
         if (!cancelled) toast.error('Failed to load project members');
